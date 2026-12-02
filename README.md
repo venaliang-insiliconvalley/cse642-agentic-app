@@ -1,5 +1,94 @@
 # CSE 642 starter app
 
+## Vena Silicon Valley Guide
+
+Production packaging and the separate local release preview on port **15173** are
+documented in [deploy/README.md](deploy/README.md). The production image serves the
+built frontend and API together; it does not use the Vite development server.
+
+This checkout adapts the landing page into an independent English-language guide to
+studying and living in Silicon Valley, with a focus on CSTU. Homepage copy is in
+`frontend/src/content.js`. The existing `/ask` chat and `/coach` route are retained.
+Knowledge retrieval and cited guidance are planned; the chat returns sample replies
+when no model key is configured.
+
+The Docker instructions below still apply. To preview without Docker on Windows,
+run these commands in two separate PowerShell terminals:
+
+```powershell
+cd backend
+uv run uvicorn app.main:app --host 127.0.0.1 --port 18000
+```
+
+```powershell
+cd frontend
+npm.cmd ci
+$env:API_URL = "http://127.0.0.1:18000"
+npm.cmd run dev -- --host 127.0.0.1 --strictPort
+```
+
+Open http://localhost:5173. This preview uses port 18000 for the backend to avoid
+Windows port reservations on 8000. Without a local Postgres service, chat still
+streams replies but does not save messages; the chat page displays that status.
+
+For the full stack on this Windows machine, start Docker Desktop, stop any direct
+frontend/backend preview occupying the same ports, then run from the repository root:
+
+```powershell
+# Needed only when Docker Desktop's CLI is not already on PATH.
+$env:PATH = "$env:LOCALAPPDATA/Programs/DockerDesktop/resources/bin;$env:PATH"
+$env:BACKEND_PORT = "18000"
+docker compose up -d --build
+docker compose ps
+```
+
+The frontend remains at http://localhost:5173 and the backend is at
+http://localhost:18000. Postgres uses the named `db_data` volume. To check stored
+messages, run:
+
+```powershell
+docker compose exec -T db psql -U postgres -d postgres -c "select id, session_id, role, left(content, 100) as content from public.messages order by id desc limit 10;"
+```
+
+`docker compose stop` and `docker compose down` preserve stored messages. Do not add
+`-v` to `down` unless you intend to delete the database volume. Linux initialization
+scripts use LF line endings, enforced by `.gitattributes` for Windows checkouts.
+
+### Live OpenAI replies in `/ask`
+
+Create `backend/.env` from `backend/.env.example` if it does not exist. Open that
+local file in your editor and fill in `OPENAI_API_KEY=`. Never paste the key
+into chat, source files, terminal commands, or a `VITE_` variable. This file is
+ignored by Git and excluded from the backend Docker build context; Compose supplies
+it to the running backend via `env_file`. The key stays server-side and is used
+in the Authorization header for OpenAI requests, not in chat messages or graph
+checkpoints. It is still a plaintext local file, so do not share it.
+
+After saving, recreate the backend so Compose reloads its environment (a simple
+restart does not refresh values provided through `env_file`):
+
+```powershell
+$env:PATH = "$env:LOCALAPPDATA/Programs/DockerDesktop/resources/bin;$env:PATH"
+$env:BACKEND_PORT = "18000"
+docker compose up -d --no-deps --force-recreate --wait backend
+```
+
+Refresh `/ask`, then send a short test question. The live-mode label only confirms
+a key is configured; an actual completed response verifies authentication, model
+availability, and account credits. The selected provider and model are configured
+under `chat` in `backend/config/models.yaml` (default: OpenAI `gpt-4.1-mini`). Requests
+use the streaming Responses API with `store: false`; completed chat messages are
+still saved in the local Postgres database. Provider errors and incomplete streams
+are shown as failures and are not saved as completed assistant replies.
+
+Optional legacy OpenRouter support: set `chat.provider` to `openrouter`, set
+`chat.model` to an OpenRouter model ID in the same YAML file, and configure
+`OPENROUTER_API_KEY` in your local `.env`. The old `MODEL` environment variable is
+not used by this version. `/coach` continues to take its OpenRouter key per request
+through runtime context, independently of `/ask`.
+
+## Original starter documentation
+
 The starter app for **CSE 642, Agentic AI and Applications** at CSTU. You run it in class, then
 grow it across the course into an Agentic RAG app for your own career or service offering.
 
@@ -63,7 +152,7 @@ docker compose up --build     # the first start takes a few minutes
 
 Open http://localhost:5173 for your landing page (edit `frontend/src/content.js` and it updates as you save). The chat is at http://localhost:5173/ask: press **Ask**. The status line under the answer shows whether the backend is connected, whether the message was saved to the database, and whether the reply is from the model or a sample (no key). Without a key the app streams a sample reply, so the pipeline still works.
 
-To use a real model, copy `backend/.env.example` to `backend/.env`, paste your OpenRouter key after `OPENROUTER_API_KEY=`, and run `docker compose up` again. Never commit your key (`.env` is git-ignored) and set a spending limit on your OpenRouter account.
+For this Vena checkout, use the OpenAI configuration instructions above. The original starter used OpenRouter; do not paste an OpenAI key into `OPENROUTER_API_KEY`.
 
 Look at the saved messages:
 
