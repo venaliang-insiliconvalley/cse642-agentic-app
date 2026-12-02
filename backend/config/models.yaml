@@ -6,6 +6,12 @@
 #
 # "offline" is not a real model: it parses labeled text with no network call and no key.
 # Use it to learn the graph for free; the tests use it too.
+# /ask uses a server-side key from backend/.env. /coach settings below are unchanged.
+chat:
+  provider: openai
+  model: gpt-4.1-mini
+  max_output_tokens: 800
+
 default: google/gemini-3.5-flash-lite
 models:
   - id: offline

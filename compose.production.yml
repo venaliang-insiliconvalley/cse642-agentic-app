@@ -1,0 +1,48 @@
+# Local production smoke test. This creates its own database and volume.
+# docker compose --env-file .env.production -f compose.production.yml up -d --build --wait
+name: vena-production
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: vena
+      POSTGRES_DB: vena
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+    volumes:
+      - production_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vena -d vena"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      APP_ENV: production
+      PORT: "8080"
+      DATABASE_URL: postgresql://vena:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/vena
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env.production}
+      # Only for localhost smoke testing. Cloud deployment must use true and HTTPS.
+      COOKIE_SECURE: "false"
+      CHAT_DAILY_LIMIT: "100"
+      CHAT_SESSION_MINUTE_LIMIT: "6"
+    ports:
+      - "127.0.0.1:${PRODUCTION_PORT:-15173}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/ready')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
+    restart: unless-stopped
+volumes:
+  production_db_data:
