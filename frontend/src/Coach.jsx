@@ -71,6 +71,7 @@ export default function Coach() {
     setMode(next);
     setThreadId(null);
     setQuestion("");
+    setAnswer("");
     setProfile(null);
     setError("");
   }
@@ -108,8 +109,8 @@ export default function Coach() {
       </fieldset>
 
       <p>
-        <button disabled={mode === "resume"} onClick={() => restart("resume")}>Paste a resume</button>{" "}
-        <button disabled={mode === "chat"} onClick={() => { restart("chat"); send({}); }}>Answer questions</button>
+        <button disabled={busy || mode === "resume"} onClick={() => restart("resume")}>Paste a resume</button>{" "}
+        <button disabled={busy || mode === "chat"} onClick={() => { restart("chat"); send({ thread_id: null }); }}>Answer questions</button>
       </p>
 
       {mode === "resume" && (
@@ -122,8 +123,8 @@ export default function Coach() {
       {mode === "chat" && question && (
         <>
           <p><strong>{question}</strong></p>
-          <input value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => e.key === "Enter" && answer && (send({ answer }), setAnswer(""))} />
-          <button disabled={busy || !answer} onClick={() => { send({ answer }); setAnswer(""); }}>Send</button>
+          <input value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !busy && answer.trim() && (send({ answer }), setAnswer(""))} />
+          <button disabled={busy || !answer.trim()} onClick={() => { send({ answer }); setAnswer(""); }}>Send</button>
         </>
       )}
 
